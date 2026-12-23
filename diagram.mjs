@@ -79,16 +79,29 @@ export function diagram(config, images) {
   const insetX = Math.min(screenGap, horizontal / 4)
   const insetY = Math.min(screenGap, vertical / 4)
 
-  function anchor({ x, y, width, height }, edge) {
+  // Nested rows can share a top edge. Count only screenshots present in the diagram.
+  const heightsByRow = new Map()
+  for (const [id, { y, height }] of boxes) {
+    if (!images.has(id)) continue
+    if (!heightsByRow.has(y)) heightsByRow.set(y, [])
+    heightsByRow.get(y).push(height)
+  }
+  const rowHeights = new Map()
+  for (const [y, heights] of heightsByRow) {
+    heights.sort((a, b) => a - b)
+    rowHeights.set(y, heights[Math.ceil(heights.length * 0.25) - 1])
+  }
+
+  function anchor({ x, y, width, height }, edge, sideY) {
     switch (edge) {
       case 'top':
         return [x + width / 2, y - insetY]
       case 'bottom':
         return [x + width / 2, y + height + insetY]
       case 'left':
-        return [x - insetX, y + height / 2]
+        return [x - insetX, sideY]
       case 'right':
-        return [x + width + insetX, y + height / 2]
+        return [x + width + insetX, sideY]
       default:
         throw new Error('Unknown edge: ' + edge)
     }
@@ -102,11 +115,13 @@ export function diagram(config, images) {
     if (!images.has(String(from)) || !images.has(String(to))) return
 
     const x = start.x + start.width / 2
-    const y = start.y + start.height / 2
     const tx = target.x + target.width / 2
-    const ty = target.y + target.height / 2
     const { via, viaRow } = options
     const above = options.route === 'above' || (!via && target.x + target.width <= start.x)
+    const align = !via && viaRow === undefined && !above && start.y === target.y
+    const referenceHeight = align ? rowHeights.get(start.y) : Infinity
+    const y = start.y + Math.min(start.height, referenceHeight) / 2
+    const ty = target.y + Math.min(target.height, referenceHeight) / 2
     let exit = 'right'
     let enter = 'left'
     const corners = []
@@ -140,8 +155,8 @@ export function diagram(config, images) {
         else corners.push([split, y], [split, ty])
       }
     }
-    const first = anchor(start, exit)
-    const last = anchor(target, enter)
+    const first = anchor(start, exit, y)
+    const last = anchor(target, enter, ty)
     const points = [first, ...corners, last]
     let d
     if (curve) {

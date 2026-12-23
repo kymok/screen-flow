@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { focusScale, targetsTip } from './diagram.mjs'
+import { diagram, focusScale, targetsTip } from './diagram.mjs'
 import { generate, column, row, space } from './generate.mjs'
 
 function render(t, config, files = Object.values(config.screens)) {
@@ -136,7 +136,7 @@ test('a branch aligns the left edges, uses actual PNG sizes and anchors at the e
   assert.ok(html.includes('data-screen="d" transform="translate(720 0)"'))
   assert.ok(html.includes('href="b.png" width="320" height="180"'))
   assert.ok(html.includes('href="c.png" width="180" height="220"'))
-  assert.match(html, /M208,200 [^"]*L292,90"/)
+  assert.ok(html.includes('M208,75 L292,75"'))
   assert.match(html, /M208,200 [^"]*L292,410"/)
   assert.match(html, /M460,188 [^"]*L390,292"/)
 })
@@ -256,4 +256,24 @@ test('a bent arrow excludes the gap between two visible sections', () => {
   ]
   assert.equal(targetsTip(points, { x: 120, y: 29 }, 150, 100), false)
   assert.equal(targetsTip(points, { x: 120, y: 31 }, 150, 100), true)
+})
+
+test('same-row arrows use the lower quartile and adjust only the shorter endpoint', () => {
+  // The second shortest of five visible heights is 400. The missing placeholder is excluded.
+  const heights = [600, 800, 400, 300, 700]
+  const images = new Map(
+    heights.map((height, i) => [String(i), { href: i + '.png', width: 100, height }]),
+  )
+  const config = {
+    screens: { ...Object.fromEntries(images), missing: 'missing.png' },
+    screenSize: { width: 100, height: 100 },
+    spacing: { horizontal: 100 },
+    layout: row(0, 1, row(2, 3), 4, 'missing'),
+    connections: [{ chain: [0, 1, 2, 3, 4] }],
+  }
+  const svg = diagram(config, images)
+  assert.ok(svg.includes('M108,200 L192,200"'))
+  assert.ok(svg.includes('M308,200 L392,200"'))
+  assert.ok(svg.includes('M508,200 C550,200 550,150 592,150"'))
+  assert.ok(svg.includes('M708,150 C750,150 750,200 792,200"'))
 })

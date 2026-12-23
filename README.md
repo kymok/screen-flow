@@ -48,7 +48,7 @@ const ids = [...reading, ...discovery, ...settings]
 export default {
   output: 'flow/index.html',
   screens: Object.fromEntries(ids.map((id) => [id, `screenshots/${id}.png`])),
-  spacing: { horizontal: 400, vertical: 800 },
+  spacing: { horizontal: 800, vertical: 1600 },
   layout: column(row(...reading), row(...discovery), row(...settings)),
   connections: [
     { chain: reading },
@@ -63,7 +63,7 @@ export default {
 }
 ```
 
-The three rows show reading, discovery, and settings. Each row aligns its screens at the top. The next row begins 800 px below the tallest screen in the previous row. The arrows connect screens within and across rows.
+The three rows show reading, discovery, and settings. Each row aligns its screens at the top. The next row begins 1600 px below the tallest screen in the previous row. The arrows connect screens within and across rows.
 
 Generate the diagram.
 
@@ -186,6 +186,8 @@ layout: [
 ```
 
 ### Connections
+
+Forward arrows within a row use a shared height. Screens with the same top edge form a row, even inside nested groups. The viewer sorts the available screenshot heights and takes the 25th percentile (nearest rank). Arrows attach halfway down that height. If a screenshot is shorter, only its end of the arrow moves to its own center. Explicit waypoints and connections across rows keep their original routing.
 
 #### Single transition
 

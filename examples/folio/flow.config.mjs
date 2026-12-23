@@ -8,7 +8,7 @@ const ids = [...reading, ...discovery, ...settings]
 export default {
   output: 'flow/index.html',
   screens: Object.fromEntries(ids.map((id) => [id, `screenshots/${id}.png`])),
-  spacing: { horizontal: 400, vertical: 800 },
+  spacing: { horizontal: 800, vertical: 1600 },
   layout: column(row(...reading), row(...discovery), row(...settings)),
   connections: [
     { chain: reading },
