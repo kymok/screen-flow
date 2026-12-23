@@ -1,14 +1,18 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <style>
+    /* inter */
+    :root {
+      --theme: /* theme */;
+    }
     body {
       margin: 0;
       background: #f2f2f2;
       overscroll-behavior: none;
     }
-    svg {
+    #canvas {
       color: #ccc;
       width: 100vw;
       height: 100dvh;
@@ -17,17 +21,25 @@
       user-select: none;
       cursor: grab;
     }
-    svg:active {
+    #canvas:active {
       cursor: grabbing;
     }
     image {
       outline: 1px solid #2a2a2a24;
       background: white;
     }
+    .preview image {
+      outline: var(--frame-width) solid var(--theme);
+      outline-offset: calc(-0.5 * var(--frame-width));
+    }
     text {
-      font-family: Helvetica, Arial, sans-serif;
-      font-weight: 650;
+      font-family: 'Inter Variable', sans-serif;
+      font-weight: 400;
       fill: #aaa;
+    }
+    .links, #tip-shape {
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
     .links {
       fill: none;
@@ -35,79 +47,266 @@
       marker-end: url(#tip);
       pointer-events: none;
     }
-    #highlight {
-      stroke: black;
+    .hit {
+      pointer-events: stroke;
+      cursor: pointer;
+      stroke: transparent;
+      stroke-width: var(--hit-width);
+      marker-end: none;
+    }
+    .arrow:hover {
+      stroke: var(--theme);
+      stroke-width: var(--hover-width);
       marker-end: url(#active-tip);
     }
-    label {
+    .selected text, .preview text {
+      fill: var(--theme);
+    }
+    #active-tip {
+      color: var(--theme);
+    }
+    #incoming, #outgoing {
+      stroke: var(--theme);
+      marker-end: url(#active-tip);
+    }
+    #destination-title {
+      position: fixed;
+      pointer-events: none;
+      width: max-content;
+      max-width: min(320px, calc(100vw - 44px));
+      overflow-wrap: anywhere;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--theme);
+      color: white;
+      font: 500 13px/1.4 'Inter Variable', sans-serif;
+      box-shadow: 0 2px 6px #0002;
+    }
+    .controls {
       position: fixed;
       bottom: 16px;
       left: 16px;
       display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 12px;
       background: white;
       border: 1px solid #d6d6d6;
       border-radius: 8px;
       box-shadow: 0 2px 6px #3333330d;
       font:
-        500 13px system-ui,
+        500 13px/16px system-ui,
         sans-serif;
       color: #323232;
-      cursor: pointer;
       user-select: none;
+    }
+    #fit {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      padding: 0;
+      border: 0;
+      border-radius: 7px 0 0 7px;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+    #fit:hover {
+      background: #f2f2f2;
+    }
+    #fit:active {
+      background: #e6e6e6;
+    }
+    #fit:focus-visible {
+      outline: 2px solid var(--theme);
+      outline-offset: -2px;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-left: 1px solid #d6d6d6;
+      padding: 10px 12px 10px 10px;
+      cursor: pointer;
     }
     input {
       width: 16px;
       height: 16px;
-      accent-color: #e3580f;
+      accent-color: var(--theme);
       margin: 0;
       cursor: pointer;
     }
   </style>
-  <svg xmlns="http://www.w3.org/2000/svg">
+  <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <path id="tip-shape" d="M0 0 L6 3 L0 6 L1.4 3 Z" />
-      <marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-        <use href="#tip-shape" fill="currentColor" />
+      <path id="tip-shape" d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" stroke-width="1" />
+      <marker id="tip" markerUnits="strokeWidth" markerWidth="8" markerHeight="14" refX="7" refY="7" orient="auto">
+        <use href="#tip-shape" />
       </marker>
-      <marker id="active-tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-        <use href="#tip-shape" fill="black" />
+      <marker id="active-tip" markerUnits="strokeWidth" markerWidth="8" markerHeight="14" refX="7" refY="7" orient="auto">
+        <use href="#tip-shape" />
       </marker>
     </defs>
     <g id="map">
       <!-- diagram -->
-      <g id="highlight" class="links"></g>
+      <g id="incoming" class="links"></g>
+      <g id="outgoing" class="links"></g>
     </g>
   </svg>
-  <label><input type="checkbox" id="wheel" checked />ホイールで拡大縮小</label>
+  <div id="destination-title" hidden></div>
+  <div class="controls">
+    <button type="button" id="fit" aria-label="Fit entire diagram" title="Fit entire diagram (0)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 20 20 4 M12 4H20V12 M4 12V20H12" />
+      </svg>
+    </button>
+    <label><input type="checkbox" id="wheel" checked />Zoom with mouse wheel</label>
+  </div>
   <script>
     const wheel = document.querySelector('#wheel')
     wheel.checked = localStorage.getItem('flow-wheel') !== 'off'
     wheel.onchange = () => localStorage.setItem('flow-wheel', wheel.checked ? 'on' : 'off')
-    const canvas = document.querySelector('svg')
+    const canvas = document.querySelector('#canvas')
     const map = document.querySelector('#map')
     const links = document.querySelector('.links')
-    const highlight = document.querySelector('#highlight')
-    const overview = map.getBBox()
-    let x, y, scale
-    function draw() {
-      map.setAttribute('transform', `translate(${x} ${y}) scale(${scale})`)
-      map.setAttribute('font-size', Math.min(108, Math.max(25, 15 / scale)))
-      map.setAttribute('stroke-width', Math.min(10, Math.max(1.8, 1.2 / scale)))
+    const incoming = document.querySelector('#incoming')
+    const outgoing = document.querySelector('#outgoing')
+    // Keep the wider pointer targets behind screen images, even when selected.
+    links.after(incoming, outgoing)
+    /* route */
+    const screens = new Map(
+      Array.from(map.querySelectorAll('[data-screen]'), (el) => [el.dataset.screen, el]),
+    )
+    const topLinks = Array.from(links.querySelectorAll('[data-top]'), (path) => ({
+      path,
+      ...JSON.parse(path.dataset.top),
+    }))
+
+    function fitArrows(stroke) {
+      // Measure once per screen in local SVG units, independent of pan and zoom.
+      const bounds = new Map()
+      function trim(id, halfWidth) {
+        if (!bounds.has(id)) {
+          const screen = screens.get(id)
+          const title = screen.querySelector('text').getBBox()
+          const center = screen.querySelector('image').width.baseVal.value / 2
+          bounds.set(id, { title, center })
+        }
+        const { title, center } = bounds.get(id)
+        if (!title.width || title.x + title.width < center - halfWidth) return 0
+        // Preserve the original gap, measured from the title instead of the image.
+        return -title.y
+      }
+
+      const updates = topLinks.map(({ path, points, start, end, radius, bend }) => {
+        const adjusted = points.map(([x, y]) => [x, y])
+        const first = adjusted[0]
+        const last = adjusted.at(-1)
+        if (start) first[1] -= trim(path.dataset.from, stroke / 2)
+        // The chevron extends six stroke widths to each side plus its round cap.
+        if (end) last[1] -= trim(path.dataset.to, 6.5 * stroke)
+        if (bend === 'above') {
+          const top = Math.min(adjusted[1][1], first[1] - 2 * radius, last[1] - 2 * radius)
+          adjusted[1][1] = adjusted[2][1] = top
+        } else if (bend === 'between') {
+          adjusted[1][1] = adjusted[2][1] = (first[1] + last[1]) / 2
+        }
+        return [path, route(adjusted, radius)]
+      })
+      for (const [path, d] of updates) path.setAttribute('d', d)
     }
 
-    function fit(target = map) {
+    /* focusScale */
+    const screenSizes = Array.from(map.querySelectorAll('image'), (image) => image.getBBox())
+    const overview = map.getBBox()
+    let x, y, scale
+    let lastScale, animation, preview, sampledPath, samples
+    const title = document.querySelector('#destination-title')
+    let previewPath
+    function showPreview(path, event) {
+      const screen = path ? destination(path, event) : null
+      if (path === previewPath && screen === preview) return
+      preview?.classList.remove('preview')
+      preview = screen
+      previewPath = path
+      title.hidden = !screen
+      if (!screen) return
+      screen.classList.add('preview')
+      title.textContent = screen.querySelector('text').textContent
+
+      // Anchor the label beside the actual endpoint, including any title clearance.
+      const atTip = screen.dataset.screen === path.dataset.to
+      const length = path.getTotalLength()
+      const matrix = path.getScreenCTM()
+      const end = path.getPointAtLength(atTip ? length : 0).matrixTransform(matrix)
+      const near = path.getPointAtLength(atTip ? length - 1 : 1).matrixTransform(matrix)
+      const vertical = Math.abs(end.y - near.y) > Math.abs(end.x - near.x)
+      const { width, height } = title.getBoundingClientRect()
+      const gap = 10 + (atTip ? 6.5 : 0.5) * parseFloat(getComputedStyle(path).strokeWidth) * scale
+      let left = end.x - width / 2
+      let top = end.y - height / 2
+      if (vertical) {
+        left = end.x + gap + width <= innerWidth - 8 ? end.x + gap : end.x - gap - width
+      } else {
+        top = end.y - gap - height >= 8 ? end.y - gap - height : end.y + gap
+      }
+      title.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px'
+      title.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + 'px'
+    }
+
+    function stopTransition() {
+      cancelAnimationFrame(animation)
+      animation = undefined
+      showPreview(null)
+    }
+
+    function draw() {
+      map.setAttribute('transform', `translate(${x} ${y}) scale(${scale})`)
+      sampledPath = null
+      if (scale === lastScale) return
+      lastScale = scale
+      map.setAttribute('font-size', Math.min(108, Math.max(25, 15 / scale)))
+      const stroke = Math.min(10, Math.max(1.8, 1.2 / scale))
+      map.setAttribute('stroke-width', stroke)
+      map.style.setProperty('--frame-width', 2 / scale + 'px')
+      map.style.setProperty('--hit-width', Math.max(16 / scale, 14 * stroke))
+      map.style.setProperty('--hover-width', stroke * 1.4)
+      fitArrows(stroke)
+    }
+
+    function fit(target = map, animate = false) {
+      stopTransition()
       const bounds = target === map ? overview : target.getBBox()
       const matrix = target === map ? null : target.parentNode.transform.baseVal[0].matrix
-      scale = Math.min((innerWidth - 60) / bounds.width, (innerHeight - 100) / bounds.height, 2)
-      x = innerWidth / 2 - (bounds.x + (matrix?.e ?? 0) + bounds.width / 2) * scale
-      y = innerHeight / 2 + (matrix ? 20 : 0) - (bounds.y + (matrix?.f ?? 0) + bounds.height / 2) * scale
-      draw()
+      const endScale = target === map
+        ? Math.min((innerWidth - 60) / bounds.width, (innerHeight - 100) / bounds.height, 2)
+        : focusScale(screenSizes, bounds, innerWidth, innerHeight)
+      const endX = innerWidth / 2 - (bounds.x + (matrix?.e ?? 0) + bounds.width / 2) * endScale
+      const endY = innerHeight / 2 - (bounds.y + (matrix?.f ?? 0) + bounds.height / 2) * endScale
+      function finish() {
+        animation = undefined
+        x = endX
+        y = endY
+        scale = endScale
+        draw()
+      }
+      if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return finish()
+
+      const start = performance.now()
+      const [startX, startY, startScale] = [x, y, scale]
+      function frame(now) {
+        const t = Math.max(0, (now - start) / 360)
+        if (t >= 1) return finish()
+        const ease = t * t * (3 - 2 * t)
+        x = startX + (endX - startX) * ease
+        y = startY + (endY - startY) * ease
+        scale = startScale + (endScale - startScale) * ease
+        draw()
+        animation = requestAnimationFrame(frame)
+      }
+      animation = requestAnimationFrame(frame)
     }
 
     function zoom(factor, cx, cy) {
+      stopTransition()
       const next = Math.max(0.025, Math.min(4, scale * factor))
       x = cx - (cx - x) * (next / scale)
       y = cy - (cy - y) * (next / scale)
@@ -125,6 +324,7 @@
           const dy = event.deltaMode === 1 ? deltaY * 16 : deltaY
           zoom(Math.exp(-dy * (pinch ? 0.01 : 0.0025)), clientX, clientY)
         } else {
+          stopTransition()
           x -= event.shiftKey && !deltaX ? deltaY : deltaX
           if (!event.shiftKey) y -= deltaY
           draw()
@@ -137,6 +337,7 @@
     let press
     canvas.onpointerdown = (event) => {
       if (event.button !== 0 && event.button !== 1) return
+      stopTransition()
       event.target.setPointerCapture(event.pointerId)
       pointers.set(event.pointerId, event)
       press = pointers.size === 1 ? event : null
@@ -145,9 +346,15 @@
       canvas.onpointercancel =
       canvas.onlostpointercapture =
         (event) => pointers.delete(event.pointerId)
+    function previewArrow(event) {
+      if (animation !== undefined || pointers.size || event.pointerType === 'touch') return
+      showPreview(event.target.closest('.arrow')?.querySelector('path'), event)
+    }
+    canvas.onpointerover = previewArrow
+    canvas.onpointerleave = () => showPreview(null)
     canvas.onpointermove = (event) => {
       const prev = pointers.get(event.pointerId)
-      if (!prev) return
+      if (!prev) return previewArrow(event)
       if (press && Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > 4)
         press = null
       pointers.set(event.pointerId, event)
@@ -161,17 +368,59 @@
         draw()
       }
     }
+
+    function select(screen) {
+      links.append(...incoming.children, ...outgoing.children)
+      map.querySelector('.selected')?.classList.remove('selected')
+      if (!screen) return
+      screen.classList.add('selected')
+      const id = screen.dataset.screen
+      for (const path of links.querySelectorAll('[data-from]')) {
+        if (path.dataset.from === id) outgoing.append(path.parentNode)
+        else if (path.dataset.to === id) incoming.append(path.parentNode)
+      }
+    }
+
+    /* targetsTip */
+    function destination(path, event) {
+      const { from, to } = path.dataset
+      // Reuse viewport coordinates until the path, zoom or pan changes.
+      if (path !== sampledPath) {
+        const matrix = path.getScreenCTM()
+        const length = path.getTotalLength()
+        const steps = 2 * Math.max(1, Math.ceil(length * scale / 12))
+        samples = Array.from({ length: steps + 1 }, (_, i) =>
+          path.getPointAtLength(length * i / steps).matrixTransform(matrix),
+        )
+        sampledPath = path
+      }
+      const pointer = { x: event.clientX, y: event.clientY }
+      return screens.get(targetsTip(samples, pointer, innerWidth, innerHeight) ? to : from)
+    }
+
     canvas.onclick = (event) => {
       if (!press) return
-      links.append(...highlight.children)
-      const screen = event.target.closest('[data-screen]')?.dataset.screen
-      if (!screen) return
-      highlight.append(...links.querySelectorAll(`[data-from="${screen}"]`))
+      const arrow = event.target.closest('.arrow')
+      if (arrow) {
+        const screen = destination(arrow.querySelector('path'), event)
+        select(screen)
+        fit(screen.querySelector('image'), true)
+      } else {
+        select(event.target.closest('[data-screen]'))
+      }
     }
-    canvas.ondblclick = (event) => fit(event.target.matches('image') ? event.target : map)
+    function showOverview() {
+      fit(map, true)
+    }
+    canvas.ondblclick = (event) => {
+      if (event.target.closest('.arrow')) return
+      if (event.target.matches('image')) fit(event.target, true)
+      else showOverview()
+    }
+    document.querySelector('#fit').onclick = showOverview
     window.onkeydown = (event) => {
       if (event.key === '0' || event.key === 'Escape' || (event.shiftKey && event.code === 'Digit1'))
-        fit()
+        showOverview()
       if (event.key === '+' || event.key === '=') zoom(1.25, innerWidth / 2, innerHeight / 2)
       if (event.key === '-') zoom(0.8, innerWidth / 2, innerHeight / 2)
     }
@@ -182,5 +431,9 @@
       ;[x, y, scale] = JSON.parse(sessionStorage.getItem('flow-view'))
       draw()
     } else fit()
+    document.fonts.ready.then(() => {
+      lastScale = undefined
+      draw()
+    })
   </script>
 </html>

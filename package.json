@@ -8,7 +8,7 @@
   "bin": {
     "screen-flow": "./cli.mjs"
   },
-  "files": ["cli.mjs", "generate.mjs", "diagram.mjs", "viewer.html"],
+  "files": ["cli.mjs", "generate.mjs", "diagram.mjs", "layout.mjs", "viewer.html", "inter"],
   "scripts": {
     "test": "node --test"
   }
