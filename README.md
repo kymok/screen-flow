@@ -316,3 +316,7 @@ npm test
 ```
 
 Tests use the built-in Node.js test runner.
+
+## License
+
+screen-flow is licensed under the [MIT License](LICENSE). The bundled Inter fonts are licensed under the [SIL Open Font License 1.1](inter/LICENSE).

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Generate interactive screen flow diagrams from screenshots.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "exports": "./generate.mjs",
   "bin": {
