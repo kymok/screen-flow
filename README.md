@@ -268,13 +268,13 @@ Available edges are `top`, `bottom`, `left`, and `right`.
 | Select and focus a connected screen | Click an arrow |
 | Clear selection | Click empty space |
 | Focus on a screen | Double-click a screen |
-| Fit the entire diagram | Double-click empty space or press `0` |
+| Fit the entire diagram | Click the diagonal arrow button at the bottom left, double-click empty space, or press `0` |
 | Zoom in | `+` |
 | Zoom out | `-` |
 
 Click a screen to highlight its title and connected arrows in the theme color.
 
-Hover over an arrow to outline the destination screenshot in the theme color and highlight its title. The title also appears beside the end you will navigate to. The label appears at the tail when going back to the source and at the tip when following the arrow. Click to select the screen and smoothly zoom to the same view as a double-click. Drag or zoom to interrupt the transition. The viewer skips the animation when your device requests reduced motion.
+Hover over an arrow to outline the destination screenshot in the theme color and highlight its title. The title also appears beside the end you will navigate to. The label appears at the tail when going back to the source and at the tip when following the arrow. Click the arrow or double-click a screenshot to smoothly zoom in on the selected screen. Returning to the full diagram also animates the view. Drag or zoom to interrupt a transition. The viewer skips the animation when your device requests reduced motion.
 
 Hover and click use the same rule, regardless of the selected screen.
 

@@ -12,7 +12,7 @@
       background: #f2f2f2;
       overscroll-behavior: none;
     }
-    svg {
+    #canvas {
       color: #ccc;
       width: 100vw;
       height: 100dvh;
@@ -21,7 +21,7 @@
       user-select: none;
       cursor: grab;
     }
-    svg:active {
+    #canvas:active {
       cursor: grabbing;
     }
     image {
@@ -72,6 +72,7 @@
     #destination-title {
       position: fixed;
       pointer-events: none;
+      width: max-content;
       max-width: min(320px, calc(100vw - 44px));
       overflow-wrap: anywhere;
       padding: 6px 10px;
@@ -81,24 +82,49 @@
       font: 500 13px/1.4 'Inter Variable', sans-serif;
       box-shadow: 0 2px 6px #0002;
     }
-    label {
+    .controls {
       position: fixed;
       bottom: 16px;
       left: 16px;
       display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 12px;
       background: white;
       border: 1px solid #d6d6d6;
       border-radius: 8px;
       box-shadow: 0 2px 6px #3333330d;
       font:
-        500 13px system-ui,
+        500 13px/16px system-ui,
         sans-serif;
       color: #323232;
-      cursor: pointer;
       user-select: none;
+    }
+    #fit {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      padding: 0;
+      border: 0;
+      border-radius: 7px 0 0 7px;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+    #fit:hover {
+      background: #f2f2f2;
+    }
+    #fit:active {
+      background: #e6e6e6;
+    }
+    #fit:focus-visible {
+      outline: 2px solid var(--theme);
+      outline-offset: -2px;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-left: 1px solid #d6d6d6;
+      padding: 10px 12px 10px 10px;
+      cursor: pointer;
     }
     input {
       width: 16px;
@@ -108,7 +134,7 @@
       cursor: pointer;
     }
   </style>
-  <svg xmlns="http://www.w3.org/2000/svg">
+  <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <path id="tip-shape" d="M1 1 L7 7 L1 13" fill="none" stroke="currentColor" stroke-width="1" />
       <marker id="tip" markerUnits="strokeWidth" markerWidth="8" markerHeight="14" refX="7" refY="7" orient="auto">
@@ -125,12 +151,20 @@
     </g>
   </svg>
   <div id="destination-title" hidden></div>
-  <label><input type="checkbox" id="wheel" checked />Zoom with mouse wheel</label>
+  <div class="controls">
+    <button type="button" id="fit" aria-label="Fit entire diagram" title="Fit entire diagram (0)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 20 20 4 M12 4H20V12 M4 12V20H12" />
+      </svg>
+    </button>
+    <label><input type="checkbox" id="wheel" checked />Zoom with mouse wheel</label>
+  </div>
   <script>
     const wheel = document.querySelector('#wheel')
     wheel.checked = localStorage.getItem('flow-wheel') !== 'off'
     wheel.onchange = () => localStorage.setItem('flow-wheel', wheel.checked ? 'on' : 'off')
-    const canvas = document.querySelector('svg')
+    const canvas = document.querySelector('#canvas')
     const map = document.querySelector('#map')
     const links = document.querySelector('.links')
     const incoming = document.querySelector('#incoming')
@@ -375,12 +409,18 @@
         select(event.target.closest('[data-screen]'))
       }
     }
-    canvas.ondblclick = (event) => {
-      if (!event.target.closest('.arrow')) fit(event.target.matches('image') ? event.target : map)
+    function showOverview() {
+      fit(map, true)
     }
+    canvas.ondblclick = (event) => {
+      if (event.target.closest('.arrow')) return
+      if (event.target.matches('image')) fit(event.target, true)
+      else showOverview()
+    }
+    document.querySelector('#fit').onclick = showOverview
     window.onkeydown = (event) => {
       if (event.key === '0' || event.key === 'Escape' || (event.shiftKey && event.code === 'Digit1'))
-        fit()
+        showOverview()
       if (event.key === '+' || event.key === '=') zoom(1.25, innerWidth / 2, innerHeight / 2)
       if (event.key === '-') zoom(0.8, innerWidth / 2, innerHeight / 2)
     }
