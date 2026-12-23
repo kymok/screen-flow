@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body {
+      margin: 0;
+      background: #f2f2f2;
+      overscroll-behavior: none;
+    }
+    svg {
+      color: #ccc;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+    svg:active {
+      cursor: grabbing;
+    }
+    image {
+      outline: 1px solid #2a2a2a24;
+      background: white;
+    }
+    text {
+      font-family: Helvetica, Arial, sans-serif;
+      font-weight: 650;
+      fill: #aaa;
+    }
+    .links {
+      fill: none;
+      stroke: currentColor;
+      marker-end: url(#tip);
+      pointer-events: none;
+    }
+    #highlight {
+      stroke: black;
+      marker-end: url(#active-tip);
+    }
+    label {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      background: white;
+      border: 1px solid #d6d6d6;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px #3333330d;
+      font:
+        500 13px system-ui,
+        sans-serif;
+      color: #323232;
+      cursor: pointer;
+      user-select: none;
+    }
+    input {
+      width: 16px;
+      height: 16px;
+      accent-color: #e3580f;
+      margin: 0;
+      cursor: pointer;
+    }
+  </style>
+  <svg xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <path id="tip-shape" d="M0 0 L6 3 L0 6 L1.4 3 Z" />
+      <marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+        <use href="#tip-shape" fill="currentColor" />
+      </marker>
+      <marker id="active-tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+        <use href="#tip-shape" fill="black" />
+      </marker>
+    </defs>
+    <g id="map">
+      <!-- diagram -->
+      <g id="highlight" class="links"></g>
+    </g>
+  </svg>
+  <label><input type="checkbox" id="wheel" checked />ホイールで拡大縮小</label>
+  <script>
+    const wheel = document.querySelector('#wheel')
+    wheel.checked = localStorage.getItem('flow-wheel') !== 'off'
+    wheel.onchange = () => localStorage.setItem('flow-wheel', wheel.checked ? 'on' : 'off')
+    const canvas = document.querySelector('svg')
+    const map = document.querySelector('#map')
+    const links = document.querySelector('.links')
+    const highlight = document.querySelector('#highlight')
+    const overview = map.getBBox()
+    let x, y, scale
+    function draw() {
+      map.setAttribute('transform', `translate(${x} ${y}) scale(${scale})`)
+      map.setAttribute('font-size', Math.min(108, Math.max(25, 15 / scale)))
+      map.setAttribute('stroke-width', Math.min(10, Math.max(1.8, 1.2 / scale)))
+    }
+
+    function fit(target = map) {
+      const bounds = target === map ? overview : target.getBBox()
+      const matrix = target === map ? null : target.parentNode.transform.baseVal[0].matrix
+      scale = Math.min((innerWidth - 60) / bounds.width, (innerHeight - 100) / bounds.height, 2)
+      x = innerWidth / 2 - (bounds.x + (matrix?.e ?? 0) + bounds.width / 2) * scale
+      y = innerHeight / 2 + (matrix ? 20 : 0) - (bounds.y + (matrix?.f ?? 0) + bounds.height / 2) * scale
+      draw()
+    }
+
+    function zoom(factor, cx, cy) {
+      const next = Math.max(0.025, Math.min(4, scale * factor))
+      x = cx - (cx - x) * (next / scale)
+      y = cy - (cy - y) * (next / scale)
+      scale = next
+      draw()
+    }
+
+    canvas.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault()
+        const { deltaX, deltaY, clientX, clientY } = event
+        const pinch = event.ctrlKey || event.metaKey
+        if (pinch || (wheel.checked && deltaY && !event.shiftKey)) {
+          const dy = event.deltaMode === 1 ? deltaY * 16 : deltaY
+          zoom(Math.exp(-dy * (pinch ? 0.01 : 0.0025)), clientX, clientY)
+        } else {
+          x -= event.shiftKey && !deltaX ? deltaY : deltaX
+          if (!event.shiftKey) y -= deltaY
+          draw()
+        }
+      },
+      { passive: false },
+    )
+
+    const pointers = new Map()
+    let press
+    canvas.onpointerdown = (event) => {
+      if (event.button !== 0 && event.button !== 1) return
+      event.target.setPointerCapture(event.pointerId)
+      pointers.set(event.pointerId, event)
+      press = pointers.size === 1 ? event : null
+    }
+    canvas.onpointerup =
+      canvas.onpointercancel =
+      canvas.onlostpointercapture =
+        (event) => pointers.delete(event.pointerId)
+    canvas.onpointermove = (event) => {
+      const prev = pointers.get(event.pointerId)
+      if (!prev) return
+      if (press && Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > 4)
+        press = null
+      pointers.set(event.pointerId, event)
+      const other = [...pointers.values()].find((p) => p !== event)
+      if (other) {
+        const distance = (p) => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY)
+        zoom(distance(event) / Math.max(1, distance(prev)), other.clientX, other.clientY)
+      } else {
+        x += event.clientX - prev.clientX
+        y += event.clientY - prev.clientY
+        draw()
+      }
+    }
+    canvas.onclick = (event) => {
+      if (!press) return
+      links.append(...highlight.children)
+      const screen = event.target.closest('[data-screen]')?.dataset.screen
+      if (!screen) return
+      highlight.append(...links.querySelectorAll(`[data-from="${screen}"]`))
+    }
+    canvas.ondblclick = (event) => fit(event.target.matches('image') ? event.target : map)
+    window.onkeydown = (event) => {
+      if (event.key === '0' || event.key === 'Escape' || (event.shiftKey && event.code === 'Digit1'))
+        fit()
+      if (event.key === '+' || event.key === '=') zoom(1.25, innerWidth / 2, innerHeight / 2)
+      if (event.key === '-') zoom(0.8, innerWidth / 2, innerHeight / 2)
+    }
+    window.onresize = () => fit()
+    // Keep the same screen in view when reloading after a selective capture.
+    window.onpagehide = () => sessionStorage.setItem('flow-view', JSON.stringify([x, y, scale]))
+    if (sessionStorage.getItem('flow-view')) {
+      ;[x, y, scale] = JSON.parse(sessionStorage.getItem('flow-view'))
+      draw()
+    } else fit()
+  </script>
+</html>

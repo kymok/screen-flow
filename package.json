@@ -1,0 +1,15 @@
+{
+  "name": "screen-flow",
+  "version": "0.1.0",
+  "description": "Generate interactive screen flow diagrams from screenshots.",
+  "private": true,
+  "type": "module",
+  "exports": "./generate.mjs",
+  "bin": {
+    "screen-flow": "./cli.mjs"
+  },
+  "files": ["cli.mjs", "generate.mjs", "diagram.mjs", "viewer.html"],
+  "scripts": {
+    "test": "node --test"
+  }
+}
